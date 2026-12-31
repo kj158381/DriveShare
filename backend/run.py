@@ -40,6 +40,7 @@ def create_app(test_config=None):
     app.config["BOOKING_PENDING_EXPIRY_HOURS"] = int(os.getenv("BOOKING_PENDING_EXPIRY_HOURS", "24"))
     app.config["MAX_CONTENT_LENGTH"] = int(os.getenv("MAX_CONTENT_LENGTH_BYTES", str(2 * 1024 * 1024)))
     app.config["FIREBASE_PROJECT_ID"] = os.getenv("FIREBASE_PROJECT_ID", "")
+    app.config["FIREBASE_SERVICE_ACCOUNT_JSON"] = os.getenv("FIREBASE_SERVICE_ACCOUNT_JSON", "")
     if test_config:
         app.config.update(test_config)
 
