@@ -475,46 +475,99 @@ function App() {
       setNotice('Location is not supported by this browser.');
       return;
     }
+
     setBusy(true);
     setCurrentLocation(null);
     setLocationNameError('');
-    navigator.geolocation.getCurrentPosition(
-      async ({ coords }) => {
-        const position = {
-          lat: coords.latitude,
-          lng: coords.longitude,
-          accuracy: coords.accuracy,
-          name: 'Finding nearby area…',
-        };
-        setCurrentLocation(position);
-        try {
-          const name = await reverseGeocodeArea(coords.latitude, coords.longitude);
-          if (!name) throw new Error('No nearby area name was returned. Your GPS coordinates are still available.');
-          setCurrentLocation((current) => current?.lat === position.lat && current?.lng === position.lng
-            ? { ...current, name }
-            : current);
-          setNotice(`Current area: ${coords.accuracy > 1000 ? 'Near ' : ''}${name} (GPS accuracy ±${Math.round(coords.accuracy)} m).`);
-        } catch (error) {
-          setLocationNameError(error.message);
-          setCurrentLocation((current) => current?.lat === position.lat && current?.lng === position.lng
-            ? { ...current, name: 'Area name unavailable' }
-            : current);
-          setNotice(`GPS was found, but its area name could not be looked up: ${error.message}`);
-        } finally {
-          setBusy(false);
-        }
-      },
-      (error) => {
-        const messages = {
-          1: 'Location permission was not granted.',
-          2: 'Your location is currently unavailable.',
-          3: 'Location lookup timed out. Please try again.',
-        };
-        setNotice(messages[error.code] || 'Could not get your location.');
+
+    // A single browser location request can return a very rough Wi-Fi/IP estimate.
+    // Watch for several readings and keep the most accurate fix instead.
+    let watchId = null;
+    let finished = false;
+    let bestPosition = null;
+    const startedAt = Date.now();
+    const maxWaitMs = 25000;
+    const targetAccuracyMeters = 100;
+
+    const finish = async (position, errorMessage = '') => {
+      if (finished) return;
+      finished = true;
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      window.clearTimeout(timeoutId);
+
+      if (!position) {
+        setNotice(errorMessage || 'Could not get your location. Check your browser location permission and try again.');
         setBusy(false);
-      },
-      { enableHighAccuracy: true, timeout: 45000, maximumAge: 0 },
-    );
+        return;
+      }
+
+      const { latitude, longitude, accuracy } = position.coords;
+      if (accuracy > 1000) {
+        setNotice(`Your device returned only an approximate location (±${Math.round(accuracy)} m). DriveShare has not saved it as a precise GPS fix. Turn on device Location Services and Precise Location, then retry—preferably on a phone outdoors.`);
+        setBusy(false);
+        return;
+      }
+
+      const gpsPosition = {
+        lat: latitude,
+        lng: longitude,
+        accuracy,
+        name: 'Finding nearby area…',
+      };
+      setCurrentLocation(gpsPosition);
+
+      try {
+        const name = await reverseGeocodeArea(latitude, longitude);
+        if (!name) throw new Error('No nearby area name was returned. Your GPS coordinates are still available.');
+        setCurrentLocation((current) => current?.lat === gpsPosition.lat && current?.lng === gpsPosition.lng
+          ? { ...current, name }
+          : current);
+        setNotice(`Current area: ${accuracy > 100 ? 'Approximate: ' : ''}${name} (GPS accuracy ±${Math.round(accuracy)} m).`);
+      } catch (error) {
+        setLocationNameError(error.message);
+        setCurrentLocation((current) => current?.lat === gpsPosition.lat && current?.lng === gpsPosition.lng
+          ? { ...current, name: 'Area name unavailable' }
+          : current);
+        setNotice(`GPS coordinates received, but the area name could not be looked up: ${error.message}`);
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    const timeoutId = window.setTimeout(() => {
+      if (bestPosition) {
+        finish(bestPosition);
+      } else {
+        finish(null, 'GPS did not return a position in 25 seconds. Check location permission, enable device Location Services, and retry.');
+      }
+    }, maxWaitMs);
+
+    try {
+      watchId = navigator.geolocation.watchPosition(
+        (position) => {
+          if (finished) return;
+          if (!bestPosition || position.coords.accuracy < bestPosition.coords.accuracy) {
+            bestPosition = position;
+          }
+          if (position.coords.accuracy <= targetAccuracyMeters) {
+            finish(position);
+          } else if (Date.now() - startedAt >= maxWaitMs) {
+            finish(bestPosition);
+          }
+        },
+        (error) => {
+          const messages = {
+            1: 'Location permission was denied. Allow location access for this site in your browser settings.',
+            2: 'Your device could not determine its location. Turn on device Location Services and try again.',
+            3: 'GPS lookup timed out. Move near a window or outdoors and try again.',
+          };
+          finish(bestPosition, messages[error.code] || 'Could not get your location.');
+        },
+        { enableHighAccuracy: true, timeout: maxWaitMs, maximumAge: 0 },
+      );
+    } catch {
+      finish(null, 'The browser could not start GPS location. Check site permissions and try again.');
+    }
   }
 
   async function submitBooking() {
