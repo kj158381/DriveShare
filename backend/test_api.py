@@ -170,7 +170,7 @@ def test_owner_listing_tracker_and_booking_access(client):
     location_url = f"/api/vehicles/{vehicle['id']}/location"
     assert client.get(location_url, headers=customer_headers).status_code == 403
 
-    from datetime import date
+    from datetime import UTC, date
     booking_response = client.post("/api/bookings", headers=customer_headers, json={
         "vehicle_id": vehicle["id"],
         "start_date": date.today().isoformat(),
@@ -471,7 +471,7 @@ def test_customer_can_cancel_pending_booking_and_release_dates(client):
 
 
 def test_expired_pending_bookings_stop_blocking_dates(client):
-    from datetime import date, datetime, timedelta
+    from datetime import UTC, date, datetime, timedelta
     from models import Booking
 
     client.application.config["BOOKING_PENDING_EXPIRY_HOURS"] = 1
@@ -495,7 +495,7 @@ def test_expired_pending_bookings_stop_blocking_dates(client):
         "start_date": rental_date, "end_date": rental_date,
     })
     stale_booking = db.session.get(Booking, booking.json["booking"]["id"])
-    stale_booking.created_at = datetime.utcnow() - timedelta(hours=2)
+    stale_booking.created_at = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=2)
     db.session.commit()
 
     mine = client.get("/api/bookings/mine", headers=customer_headers)

@@ -12,7 +12,7 @@ from routes import api
 BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(BACKEND_DIR)
 
-# Neon CLI writes project-level .env.local; also support backend/.env for local development.
+# Load local environment files without overriding existing system variables.
 load_dotenv(os.path.join(PROJECT_ROOT, ".env.local"))
 load_dotenv(os.path.join(PROJECT_ROOT, ".env"))
 load_dotenv(os.path.join(BACKEND_DIR, ".env"))
@@ -29,9 +29,11 @@ def create_app(test_config=None):
     app.config["SECRET_KEY"] = secret_key or secrets.token_hex(32)
     app.config["JWT_SECRET_KEY"] = jwt_secret_key or secrets.token_hex(32)
     database_url = os.getenv("DATABASE_URL", "sqlite:///driveshare.db").strip()
-    # Neon and other providers may supply the legacy postgres:// scheme.
+    # Normalize PostgreSQL URLs for the Psycopg 3 driver.
     if database_url.startswith("postgres://"):
-        database_url = database_url.replace("postgres://", "postgresql://", 1)
+        database_url = database_url.replace("postgres://", "postgresql+psycopg://", 1)
+    elif database_url.startswith("postgresql://"):
+        database_url = database_url.replace("postgresql://", "postgresql+psycopg://", 1)
     app.config["SQLALCHEMY_DATABASE_URI"] = database_url
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
     app.config["JWT_ACCESS_TOKEN_EXPIRES"] = 60 * 60 * 8

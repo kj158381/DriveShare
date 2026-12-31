@@ -19,3 +19,11 @@ dist/
 *firebase-adminsdk*.json
 *service-account*.json
 *-private-key.json
+.neon
+
+# Local Neon developer tooling
+.agents/
+neon.ts
+/skills-lock.json
+/package.json
+/package-lock.json

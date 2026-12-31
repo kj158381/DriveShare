@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 import math
 import secrets
 import firebase_admin
@@ -19,7 +19,7 @@ api = Blueprint("api", __name__)
 
 def expire_pending_bookings():
     expiry_hours = current_app.config["BOOKING_PENDING_EXPIRY_HOURS"]
-    cutoff = datetime.utcnow() - timedelta(hours=expiry_hours)
+    cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=expiry_hours)
     expired_count = Booking.query.filter(
         Booking.status == "pending",
         Booking.created_at < cutoff,
@@ -613,7 +613,7 @@ def create_tracker_token(vehicle_id):
         device = TrackerDevice(vehicle_id=vehicle.id)
         db.session.add(device)
     device.token_hash = generate_password_hash(token)
-    device.created_at = datetime.utcnow()
+    device.created_at = datetime.now(UTC).replace(tzinfo=None)
     db.session.commit()
     return jsonify(device_token=token), 201
 
@@ -664,7 +664,7 @@ def report_vehicle_location(vehicle_id):
     location.latitude = latitude
     location.longitude = longitude
     location.accuracy = accuracy
-    location.recorded_at = datetime.utcnow()
+    location.recorded_at = datetime.now(UTC).replace(tzinfo=None)
     db.session.commit()
     return jsonify(message="Location received.")
 
