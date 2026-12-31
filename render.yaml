@@ -1,0 +1,39 @@
+services:
+  # Flask API
+  - type: web
+    name: driveshare-api-kj158381
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: >-
+      flask --app 'run:create_app()' db upgrade &&
+      gunicorn --bind 0.0.0.0:$PORT 'run:create_app()'
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
+        value: https://driveshare-web-kj158381.onrender.com
+
+  # React frontend
+  - type: web
+    name: driveshare-web-kj158381
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        value: https://driveshare-api-kj158381.onrender.com/api
