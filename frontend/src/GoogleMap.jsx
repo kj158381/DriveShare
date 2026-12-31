@@ -183,7 +183,7 @@ export default function GoogleMap({ city, center, title = 'DriveShare map' }) {
         zoomControl: true,
         mapTypeControl: false,
         streetViewControl: false,
-        fullscreenControl: true,
+        fullscreenControl: false,
         styles: [
           { elementType: 'geometry', stylers: [{ color: '#101a2c' }] },
           { elementType: 'labels.text.fill', stylers: [{ color: '#a7bad2' }] },
