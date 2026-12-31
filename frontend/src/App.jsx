@@ -483,7 +483,7 @@ function App() {
         setCurrentLocation(position);
         try {
           const name = await reverseGeocodeArea(coords.latitude, coords.longitude);
-          if (!name) throw new Error('Google Maps returned no area name for this location.');
+          if (!name) throw new Error('No nearby area name was returned. Your GPS coordinates are still available.');
           setCurrentLocation((current) => current?.lat === position.lat && current?.lng === position.lng
             ? { ...current, name }
             : current);
@@ -507,7 +507,7 @@ function App() {
         setNotice(messages[error.code] || 'Could not get your location.');
         setBusy(false);
       },
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+      { enableHighAccuracy: true, timeout: 45000, maximumAge: 0 },
     );
   }
 
