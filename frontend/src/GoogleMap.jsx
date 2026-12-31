@@ -86,6 +86,20 @@ function openStreetMapUrl(center, city) {
   return `https://www.openstreetmap.org/?mlat=${point.lat}&mlon=${point.lng}#map=${zoom}/${point.lat}/${point.lng}`;
 }
 
+function openStreetMapEmbedUrl(center, city) {
+  const cityCenter = cityCenters[(city || '').trim().toLowerCase()];
+  const point = center || cityCenter || { lat: 20.5937, lng: 78.9629 };
+  const span = center ? 0.08 : cityCenter ? 0.35 : 35;
+  const west = Math.max(-180, point.lng - span);
+  const east = Math.min(180, point.lng + span);
+  const south = Math.max(-85, point.lat - span / 1.5);
+  const north = Math.min(85, point.lat + span / 1.5);
+  const bbox = [west, south, east, north].join(',');
+  const marker = center || cityCenter ? `&marker=${point.lat},${point.lng}` : '';
+  return `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(bbox)}&layer=mapnik${marker}`;
+}
+
+
 export async function reverseGeocodeArea(latitude, longitude) {
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
     throw new Error('The GPS coordinates are not valid.');
@@ -263,12 +277,12 @@ export default function GoogleMap({ city, center, title = 'DriveShare map' }) {
       {status !== 'ready' && (
         <>
           <div className="map-fallback" role="group" aria-label={`${title} using OpenStreetMap`}>
-            <div className="osm-tile-grid" style={{ left: fallbackMap.left, top: fallbackMap.top }}>
-              {fallbackMap.tiles.map((tile) => tile.url
-                ? <img key={tile.key} src={tile.url} alt="" aria-hidden="true" />
-                : <span className="osm-empty-tile" key={tile.key} />)}
-            </div>
-            {fallbackMap.hasMarker && <span className="osm-location-marker" aria-hidden="true" />}
+            <iframe
+              title={`${title} interactive OpenStreetMap`}
+              src={openStreetMapEmbedUrl(center, city)}
+              loading="lazy"
+              referrerPolicy="no-referrer"
+            />
             <div className="osm-map-links">
               <a href={openStreetMapUrl(center, city)} target="_blank" rel="noopener noreferrer">Open interactive map</a>
               <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
