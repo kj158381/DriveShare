@@ -379,7 +379,13 @@ function App() {
       setOwnerForm({ business_name: '', phone: '', city: '', bio: '' });
       setModal('google-role');
     } catch (error) {
-      setNotice(error.message || 'Google sign-in failed.');
+      const messages = {
+        'auth/unauthorized-domain': 'This website domain is not authorized in Firebase Authentication. Add the deployed Render hostname to Firebase Authorized domains.',
+        'auth/popup-blocked': 'The Google sign-in popup was blocked. Allow popups for this website and try again.',
+        'auth/popup-closed-by-user': 'The Google sign-in window was closed before completing authentication.',
+        'auth/operation-not-allowed': 'Enable Google as a sign-in provider in Firebase Authentication.',
+      };
+      setNotice(messages[error.code] || error.message || 'Google sign-in failed.');
     } finally {
       setBusy(false);
     }
