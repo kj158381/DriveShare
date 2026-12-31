@@ -158,6 +158,31 @@ export default function GoogleMap({ city, center, title = 'DriveShare map' }) {
   const map = useRef(null);
   const marker = useRef(null);
   const [status, setStatus] = useState('loading');
+  const [placeQuery, setPlaceQuery] = useState('');
+  const [searchError, setSearchError] = useState('');
+
+  function searchPlace(event) {
+    event.preventDefault();
+    const query = placeQuery.trim();
+    if (!query) return;
+    if (!window.google?.maps || !map.current) {
+      setSearchError('Place search is available when Google Maps is connected. Open the interactive OpenStreetMap link to explore manually.');
+      return;
+    }
+    setSearchError('');
+    new window.google.maps.Geocoder().geocode({ address: query }, (results, resultStatus) => {
+      if (resultStatus !== 'OK' || !results?.[0]?.geometry?.location) {
+        setSearchError('We could not find that place. Try a city, area, landmark or full address.');
+        return;
+      }
+      const destination = results[0].geometry.location;
+      map.current.panTo(destination);
+      map.current.setZoom(15);
+      if (marker.current) marker.current.setPosition(destination);
+      else marker.current = new window.google.maps.Marker({ map: map.current, position: destination, title: results[0].formatted_address });
+      marker.current.setTitle(results[0].formatted_address);
+    });
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -179,11 +204,15 @@ export default function GoogleMap({ city, center, title = 'DriveShare map' }) {
       map.current = new maps.Map(element.current, {
         center: { lat: 20.5937, lng: 78.9629 },
         zoom: 4,
-        disableDefaultUI: true,
+        disableDefaultUI: false,
         zoomControl: true,
-        mapTypeControl: false,
+        zoomControlOptions: { position: window.google.maps.ControlPosition.RIGHT_BOTTOM },
+        mapTypeControl: true,
+        mapTypeControlOptions: { position: window.google.maps.ControlPosition.TOP_RIGHT },
+        scaleControl: true,
         streetViewControl: false,
         fullscreenControl: false,
+        gestureHandling: 'greedy',
         styles: [
           { elementType: 'geometry', stylers: [{ color: '#101a2c' }] },
           { elementType: 'labels.text.fill', stylers: [{ color: '#a7bad2' }] },
@@ -225,6 +254,11 @@ export default function GoogleMap({ city, center, title = 'DriveShare map' }) {
   const fallbackMap = openStreetMapTiles(center, city);
   return (
     <div className="map-shell">
+      {status === 'ready' && <form className="map-place-search" onSubmit={searchPlace}>
+        <input value={placeQuery} onChange={(event) => setPlaceQuery(event.target.value)} placeholder="Search another place or landmark" aria-label="Search map location" />
+        <button type="submit">Go</button>
+      </form>}
+      {searchError && <div className="map-search-error" role="status">{searchError}</div>}
       <div className={`map-canvas ${status !== 'ready' ? 'map-hidden' : ''}`} ref={element} aria-label={title} aria-hidden={status !== 'ready'} />
       {status !== 'ready' && (
         <>
