@@ -216,7 +216,8 @@ a { color: inherit; }
 .map-key-hint { margin-top: 23px; padding: 10px; color: #a6b4c5; border-left: 2px solid #c7f36d; background: #ffffff06; font-size: 9px; line-height: 1.7; }
 .map-key-hint code { color: var(--lime); font: 500 9px 'DM Mono', monospace; }
 .map-feature-panel { overflow: hidden; padding: 8px; border: 1px solid #ffffff22; border-radius: 9px; background: #101a2a; box-shadow: 0 20px 70px #0004; }
-.map-feature-panel .map-shell { min-height: 310px; }
+.map-feature-panel .map-shell { height: 380px; min-height: 280px; max-height: 420px; }
+@media (max-width: 700px) { .map-feature-panel .map-shell { height: 300px; min-height: 260px; max-height: 340px; } }
 .map-panel-footer { min-height: 59px; display: flex; align-items: center; gap: 25px; padding: 10px 8px 2px; }
 .map-panel-footer>div { display: grid; gap: 5px; }
 .map-panel-footer>div:nth-child(2) { flex: 1; }
