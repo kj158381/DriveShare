@@ -21,7 +21,7 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: CORS_ORIGINS
-        value: https://driveshare-web-kj158381.onrender.com
+        value: https://driveshare-web-kj158381-mgb6.onrender.com
 
   # React frontend
   - type: web
@@ -36,4 +36,4 @@ services:
         destination: /index.html
     envVars:
       - key: VITE_API_URL
-        value: https://driveshare-api-kj158381.onrender.com/api
+        value: https://driveshare-api-kj158381-mgb6.onrender.com/api
