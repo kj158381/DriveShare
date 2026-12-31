@@ -72,7 +72,7 @@ The renter dashboard has a location map and requests browser GPS only after **Us
 Settings lets a signed-in user update their display name, set a preferred search city on the current device, and review location and calendar privacy behavior.
 
 ## Firebase Google sign-in setup
-The Firebase project and Web app are registered, and Google sign-in is enabled for the local `localhost` domain. The development app redirects `127.0.0.1` to `localhost` because Firebase does not accept IP addresses in its authorized-domain list. The ignored `frontend/.env.local` contains the Web SDK settings. `backend/.env` must use the same `FIREBASE_PROJECT_ID` and point `GOOGLE_APPLICATION_CREDENTIALS` at a service-account JSON kept outside this project.
+The Firebase Web app settings belong in the frontend environment. For production, add the deployed Render hostname under Firebase Authentication → Settings → Authorized domains, and enable the Google provider. The backend must use the exact same Firebase project ID. On Render, set `FIREBASE_PROJECT_ID` and add the Firebase Admin service-account JSON as the secret environment variable `FIREBASE_SERVICE_ACCOUNT_JSON` (paste the complete JSON value directly into Render; never commit it). Local development can continue using `GOOGLE_APPLICATION_CREDENTIALS` with a service-account file stored outside the repository.
 
 After changing either environment file, restart the affected server. Use `http://localhost:5173` for Google sign-in; Firebase may reject `127.0.0.1` unless that host is separately authorized. Never commit or send the service-account file.
 
@@ -84,8 +84,8 @@ After running the seed command:
 Change this password and all secrets before any public deployment.
 
 ## Production integrations still requiring provider accounts
-- Google Maps/geocoding: configure and restrict a Google Maps JavaScript API key.
-- Firebase Google sign-in: configure backend credentials and add the deployed website domain to Firebase Authentication's authorised domains.
+- Map rendering uses OpenStreetMap as a no-key fallback. Reverse geocoding uses OpenStreetMap's Nominatim service when Google Maps is not configured; configure a restricted Google Maps JavaScript API key only if you want Google's map renderer and geocoder.
+- Firebase Google sign-in: set the four frontend Firebase Web SDK variables, set the matching backend `FIREBASE_PROJECT_ID` and `FIREBASE_SERVICE_ACCOUNT_JSON`, enable the Google provider, and authorize the deployed website hostname.
 - GPS hardware/provider: connect a compatible device/feed to the owner-generated telemetry endpoint.
 - Identity verification: configure an appropriate identity provider before describing accounts or vehicles as verified.
 - Payments: configure Razorpay keys and server-side webhook verification.

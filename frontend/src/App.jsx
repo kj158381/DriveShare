@@ -379,7 +379,13 @@ function App() {
       setOwnerForm({ business_name: '', phone: '', city: '', bio: '' });
       setModal('google-role');
     } catch (error) {
-      setNotice(error.message || 'Google sign-in failed.');
+      const messages = {
+        'auth/unauthorized-domain': 'This website domain is not authorized in Firebase Authentication. Add the deployed Render hostname to Firebase Authorized domains.',
+        'auth/popup-blocked': 'The Google sign-in popup was blocked. Allow popups for this website and try again.',
+        'auth/popup-closed-by-user': 'The Google sign-in window was closed before completing authentication.',
+        'auth/operation-not-allowed': 'Enable Google as a sign-in provider in Firebase Authentication.',
+      };
+      setNotice(messages[error.code] || error.message || 'Google sign-in failed.');
     } finally {
       setBusy(false);
     }
@@ -483,7 +489,7 @@ function App() {
         setCurrentLocation(position);
         try {
           const name = await reverseGeocodeArea(coords.latitude, coords.longitude);
-          if (!name) throw new Error('Google Maps returned no area name for this location.');
+          if (!name) throw new Error('No nearby area name was returned. Your GPS coordinates are still available.');
           setCurrentLocation((current) => current?.lat === position.lat && current?.lng === position.lng
             ? { ...current, name }
             : current);
@@ -507,7 +513,7 @@ function App() {
         setNotice(messages[error.code] || 'Could not get your location.');
         setBusy(false);
       },
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+      { enableHighAccuracy: true, timeout: 45000, maximumAge: 0 },
     );
   }
 

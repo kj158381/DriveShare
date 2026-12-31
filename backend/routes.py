@@ -1,4 +1,5 @@
 from datetime import UTC, date, datetime, timedelta
+import json
 import math
 import secrets
 import firebase_admin
@@ -149,13 +150,25 @@ def firebase_login():
         firebase_app = firebase_admin.get_app(project_id)
     except ValueError:
         try:
+            service_account_json = current_app.config.get("FIREBASE_SERVICE_ACCOUNT_JSON") or ""
+            if service_account_json:
+                try:
+                    service_account_info = json.loads(service_account_json)
+                    firebase_credential = credentials.Certificate(service_account_info)
+                except (TypeError, ValueError, json.JSONDecodeError):
+                    current_app.logger.exception("Firebase service-account JSON is invalid.")
+                    return jsonify(error="Google sign-in server credentials are invalid. Check the Firebase service account configuration."), 503
+            else:
+                firebase_credential = credentials.ApplicationDefault()
+
             firebase_app = firebase_admin.initialize_app(
-                credentials.ApplicationDefault(),
+                firebase_credential,
                 options={"projectId": project_id},
                 name=project_id,
             )
-        except DefaultCredentialsError:
-            return jsonify(error="Firebase server credentials are not configured."), 503
+        except (DefaultCredentialsError, ValueError):
+            current_app.logger.exception("Firebase Admin could not initialize.")
+            return jsonify(error="Firebase server credentials are not configured correctly."), 503
 
     try:
         claims = firebase_auth.verify_id_token(id_token, app=firebase_app, check_revoked=True)

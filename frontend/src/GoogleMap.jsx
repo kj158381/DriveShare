@@ -87,48 +87,70 @@ function openStreetMapUrl(center, city) {
 }
 
 export async function reverseGeocodeArea(latitude, longitude) {
-  const maps = await loadGoogleMaps();
-  if (!maps) {
-    throw new Error('Add a Google Maps key to look up the area name.');
-  }
-  if (mapsAuthFailed) {
-    throw new Error('Google Maps rejected this key or its quota has been reached.');
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+    throw new Error('The GPS coordinates are not valid.');
   }
 
-  const results = await new Promise((resolve, reject) => {
-    new maps.Geocoder().geocode(
-      { location: { lat: latitude, lng: longitude } },
-      (matches, status) => {
-        if (status === 'OK') {
-          resolve(matches || []);
-        } else if (status === 'ZERO_RESULTS') {
-          resolve([]);
-        } else {
-          const messages = {
-            REQUEST_DENIED: 'Enable the Geocoding service for your Google Maps key.',
-            OVER_QUERY_LIMIT: 'Google Maps area lookup has reached its quota.',
-            INVALID_REQUEST: 'Google Maps could not understand this location request.',
-          };
-          reject(new Error(messages[status] || 'Google Maps area lookup is temporarily unavailable.'));
-        }
-      },
-    );
+  const formatAddress = (address = {}) => {
+    const area = address.neighbourhood || address.suburb || address.quarter
+      || address.city_district || address.borough || address.hamlet;
+    const city = address.city || address.town || address.village
+      || address.municipality || address.county;
+    const region = address.state_district || address.state;
+    return [...new Set([area, city, region].filter(Boolean))].slice(0, 3).join(', ');
+  };
+
+  // Prefer Google's detailed address components when the key is configured.
+  try {
+    const maps = await loadGoogleMaps();
+    if (maps && !mapsAuthFailed) {
+      const result = await new Promise((resolve, reject) => {
+        new maps.Geocoder().geocode(
+          { location: { lat: latitude, lng: longitude } },
+          (matches, status) => {
+            if (status === 'OK') resolve(matches || []);
+            else if (status === 'ZERO_RESULTS') resolve([]);
+            else reject(new Error(status));
+          },
+        );
+      });
+      const components = result.flatMap((item) => item.address_components || []);
+      const findName = (types) => components.find((component) =>
+        types.some((type) => component.types.includes(type)),
+      )?.long_name;
+      const area = findName([
+        'neighborhood', 'sublocality_level_1', 'sublocality_level_2',
+        'sublocality', 'administrative_area_level_3',
+      ]);
+      const city = findName(['locality', 'postal_town', 'administrative_area_level_2']);
+      const region = findName(['administrative_area_level_1']);
+      const name = [...new Set([area, city, region].filter(Boolean))].slice(0, 3).join(', ');
+      if (name) return name;
+    }
+  } catch {
+    // Continue with the no-key OpenStreetMap geocoder below.
+  }
+
+  // Key-free reverse geocoding: one request per explicit "Use my location" action.
+  const query = new URLSearchParams({
+    format: 'jsonv2',
+    lat: String(latitude),
+    lon: String(longitude),
+    zoom: '18',
+    addressdetails: '1',
   });
-
-  const components = results.flatMap((result) => result.address_components || []);
-  const findName = (types) => components.find((component) =>
-    types.some((type) => component.types.includes(type)),
-  )?.long_name;
-  const area = findName([
-    'neighborhood',
-    'sublocality_level_1',
-    'sublocality_level_2',
-    'sublocality',
-    'administrative_area_level_3',
-  ]);
-  const city = findName(['locality', 'postal_town', 'administrative_area_level_2']);
-  const region = findName(['administrative_area_level_1']);
-  return [...new Set([area, city, region].filter(Boolean))].slice(0, 3).join(', ');
+  const response = await fetch(`https://nominatim.openstreetmap.org/reverse?${query}`, {
+    headers: { 'Accept-Language': 'en' },
+  });
+  if (!response.ok) {
+    throw new Error('The area-name service is temporarily unavailable. Your GPS coordinates are still available.');
+  }
+  const result = await response.json();
+  const name = formatAddress(result.address);
+  if (!name) {
+    throw new Error('No nearby area name was returned. Your GPS coordinates are still available.');
+  }
+  return name;
 }
 
 export default function GoogleMap({ city, center, title = 'DriveShare map' }) {
